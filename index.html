@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Label Cutter</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="card">
+      <header>
+        <div class="logo">🏷️</div>
+        <div>
+          <h1>Flipkart Label Cutter</h1>
+          <p class="muted">Labels only, no invoice. Everything runs in your browser, nothing is uploaded.</p>
+        </div>
+      </header>
+
+      <label id="dropzone" class="dropzone" for="file">
+        <input id="file" type="file" accept="application/pdf" multiple hidden />
+        <div class="icon">⬆️</div>
+        <strong>Drop your Flipkart PDF here</strong>
+        <span>or click to choose (multiple files allowed)</span>
+      </label>
+      <ul id="fileList" class="files"></ul>
+
+      <label class="switch">
+        <input id="sortSku" type="checkbox" />
+        <span class="track"></span>
+        <span class="text"><b>Sort by SKU</b><small>Labels with the same SKU are grouped together</small></span>
+      </label>
+
+      <button id="go" type="button" disabled>Generate labels ✂️</button>
+      <p id="status" class="status" role="status"></p>
+      <section id="summary" class="summary" hidden></section>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
