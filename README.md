@@ -29,7 +29,7 @@ npm run build
 ```
 
 ## Live demo
-https://YOUR-USERNAME.github.io/YOUR-REPO/
+https://chiraghirpara1.github.io/label-cutter/
 
 ## Note
 Flipkart label position is fixed in `src/core/flipkart.js`.
