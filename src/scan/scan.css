@@ -1,0 +1,16 @@
+.scanbox { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.scanbox input { flex:1; min-width:200px; font-size:20px; padding:14px; border:2px solid var(--a1); border-radius:14px; }
+.scanbox .btn { padding:14px 18px; }
+#cam { width:100%; max-height:260px; margin-top:12px; border-radius:14px; background:#000; object-fit:cover; }
+.res { display:flex; gap:14px; align-items:flex-start; border-left:6px solid var(--ok); }
+.res.warn { border-left-color:var(--warn); } .res.err, .res.notfound { border-left-color:var(--err); }
+.res .ico { font-size:34px; line-height:1; }
+.res h3 { margin:0 0 4px; font-size:18px; }
+.res p { margin:2px 0; font-size:14px; color:var(--muted); } .res p b { color:var(--text); }
+.res .row { margin:10px 0 0; }
+.chargegrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+.loglist { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.loglist li { display:flex; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid var(--border); font-size:14px; }
+.loglist li.undone { opacity:.45; text-decoration:line-through; }
+.loglist .t { color:var(--muted); font-size:12px; width:62px; flex:none; } .loglist .m { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.loglist button { border:0; background:var(--soft); border-radius:8px; padding:4px 10px; cursor:pointer; color:var(--text); font-size:12px; }

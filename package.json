@@ -1,6 +1,6 @@
 {
   "name": "label-cutter",
-  "version": "2.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,8 +10,10 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "papaparse": "^5.4.1",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "4.4.168"
+    "pdfjs-dist": "4.4.168",
+    "read-excel-file": "^5.8.5"
   },
   "devDependencies": {
     "prettier": "^3.3.3",

@@ -1,0 +1,119 @@
+// Scan se order / return ki entry ka poora logic (DOM nahi, isliye test ho sakta hai).
+const norm = (s) => String(s ?? '').trim().toUpperCase().replace(/\s+/g, '');
+const OD = /\bOD\d{12,25}\b/;
+const FK = /\bFM[A-Z]{1,2}\d{8,}\b/;
+
+export const dayOf = (iso) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const hhmm = (iso) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+
+/** Scan hue text me se Flipkart Order ID (OD...) aur AWB (FMPC...) nikalta hai. */
+export function extractIds(text) {
+  const t = String(text ?? '').toUpperCase();
+  return { orderId: t.match(OD)?.[0], awb: t.match(FK)?.[0], raw: norm(text) };
+}
+
+export function guessPlatform(text) {
+  const ids = extractIds(text);
+  return ids.awb || ids.orderId ? 'flipkart' : null;
+}
+
+const idsOf = (o) => [o.orderId, o.awb, o.returnAwb].filter(Boolean).map(norm);
+
+export function findOrder(orders, text) {
+  const ids = extractIds(text);
+  const keys = [ids.orderId, ids.awb, ids.raw].filter(Boolean);
+  return orders.find((o) => idsOf(o).some((k) => keys.includes(k))) || null;
+}
+
+/** Return parcel ka code alag ho to last digits se milte-julte orders. */
+export function suggest(orders, text) {
+  const t = norm(text);
+  if (t.length < 4) return [];
+  return orders.filter((o) => idsOf(o).some((k) => k.endsWith(t) || (t.length >= 6 && k.includes(t))))
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 5);
+}
+
+export const feeFor = (charges, platform, type) => Number(charges?.[platform]?.[type]) || 0;
+
+export function newScannedOrder(ids, platform, today) {
+  const id = ids.orderId || ids.awb || ids.raw;
+  const o = { key: `${platform}|${id}`, platform, orderId: id, qty: 1, status: 'pending', date: today, source: 'scan' };
+  const awb = ids.awb || (!ids.orderId ? ids.raw : '');
+  if (awb) o.awb = awb;
+  return o;
+}
+
+/** Label cutter ki ek entry (SKU, order id, AWB, date) ko order record banata hai. */
+export function labelToOrder(e) {
+  const id = e.orderId || e.awb;
+  if (!id) return null;
+  const o = { key: `flipkart|${id}`, platform: 'flipkart', orderId: id };
+  if (e.awb) o.awb = e.awb;
+  if (e.date) o.date = e.date;
+  if (e.sku) o.sku = e.sku;
+  return o;
+}
+
+export function applyDispatch(o, now) {
+  if (o.status === 'returned' || o.status === 'rto') return { outcome: 'duplicate', msg: 'This order is already marked as returned.' };
+  if (o.dispatchedAt) return { outcome: 'duplicate', msg: `Already scanned today at ${hhmm(o.dispatchedAt)}.` };
+  return { outcome: 'dispatched', order: { ...o, dispatchedAt: now } };
+}
+
+/** type: returned | rto. condition: good | damaged | missing. Charge = platform fee + (kharab/missing ho to maal ka cost). */
+export function applyReturn(o, { type = 'returned', condition = 'good', charges = {}, costs = {}, now, scanned = '' }) {
+  if (o.returnedAt || o.status === 'returned' || o.status === 'rto') {
+    return { outcome: 'duplicate', msg: 'This order is already marked as returned. No charge added again.' };
+  }
+  const fee = feeFor(charges, o.platform, type);
+  const loss = condition === 'good' ? 0 : (costs[o.sku] || 0) * (o.qty || 1);
+  const next = { ...o, status: type, returnType: type, returnCondition: condition, returnedAt: now, returnCharge: fee, returnLoss: loss };
+  if (scanned) {
+    const ids = extractIds(scanned);
+    const known = idsOf(o);
+    if (![ids.orderId, ids.awb, ids.raw].filter(Boolean).some((k) => known.includes(k))) next.returnAwb = ids.awb || ids.raw;
+  }
+  return { outcome: 'returned', order: next, fee, loss };
+}
+
+function returnResult(found, ctx, text, isNew = false) {
+  const r = applyReturn(found, { type: ctx.type, condition: ctx.cond, charges: ctx.charges, costs: ctx.costs, now: ctx.now, scanned: text });
+  if (r.outcome === 'duplicate') return { kind: 'warn', msg: r.msg, order: found };
+  return { kind: 'ok', msg: isNew ? 'Return recorded · new order created' : 'Return recorded', order: r.order, prev: isNew ? null : found, isNew, fee: r.fee, loss: r.loss };
+}
+
+/** Candidate order par return lagao (jab return parcel ka code alag ho). */
+export const returnFor = (order, ctx, text) => returnResult(order, ctx, text);
+
+export function createUnknownReturn(ctx, text, platform) {
+  return returnResult(newScannedOrder(extractIds(text), platform, ctx.today), ctx, text, true);
+}
+
+/**
+ * ctx = { orders, mode: 'dispatch'|'return', type, cond, platform: 'auto'|'meesho'|'flipkart', charges, costs, now, today }
+ * Result kind: ok | warn | err | notfound | ignore
+ */
+export function processScan(ctx, raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return { kind: 'ignore' };
+  const ids = extractIds(text);
+  const found = findOrder(ctx.orders, text);
+  const plat = ctx.platform !== 'auto' ? ctx.platform : guessPlatform(text);
+
+  if (ctx.mode === 'dispatch') {
+    let base = found;
+    if (!base) {
+      if (!plat) return { kind: 'err', msg: 'Platform not detected. Choose Meesho or Flipkart above and scan again.', text };
+      base = newScannedOrder(ids, plat, ctx.today);
+    }
+    const r = applyDispatch(base, ctx.now);
+    if (r.outcome === 'duplicate') return { kind: 'warn', msg: r.msg, order: base, text };
+    return { kind: 'ok', msg: found ? 'Dispatched' : 'Dispatched · new order created', order: r.order, prev: found, isNew: !found, text };
+  }
+
+  if (!found) return { kind: 'notfound', msg: 'This parcel is not in your orders yet.', text, candidates: suggest(ctx.orders, text), plat };
+  return { ...returnResult(found, ctx, text), text };
+}

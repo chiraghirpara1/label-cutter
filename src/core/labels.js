@@ -19,7 +19,7 @@ export async function buildLabels(buffers, { sortBySku = false, readPages, onPro
     doc.getPages().forEach((_, pi) => {
       const p = info[pi] || { hasLabel: true, sku: '' };
       if (anyLabel && !p.hasLabel) return void skipped++; // label ke bina page (jaise alag invoice page)
-      items.push({ fi, pi, sku: p.sku });
+      items.push({ fi, pi, sku: p.sku, orderId: p.orderId, awb: p.awb, date: p.date });
     });
     docs.push(doc);
   }
@@ -32,5 +32,5 @@ export async function buildLabels(buffers, { sortBySku = false, readPages, onPro
     });
     out.addPage([B.w, B.h]).drawPage(emb);
   }
-  return { bytes: await out.save(), total: ordered.length, skipped, counts: countBySku(ordered) };
+  return { bytes: await out.save(), total: ordered.length, skipped, counts: countBySku(ordered), entries: ordered };
 }

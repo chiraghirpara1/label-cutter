@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#6366f1" />
+    <title>Accounts</title>
+    <link rel="stylesheet" href="/src/accounts/accounts.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <div class="logo">📒</div>
+          <div>
+            <h1 id="storeName">Accounts</h1>
+            <p>Orders · Returns · Profit</p>
+          </div>
+        </div>
+        <nav class="switch">
+          <a href="./index.html">🏷️ Label Cutter</a>
+                    <a href="./scan.html">📷 Scan</a>
+          <a class="active" href="./accounts.html">📒 Accounts</a>
+        </nav>
+      </header>
+      <nav class="tabs" id="tabs">
+        <button data-tab="dashboard">📊<span>Dashboard</span></button>
+        <button data-tab="orders">📦<span>Orders</span></button>
+        <button data-tab="import">⬆️<span>Import</span></button>
+        <button data-tab="expenses">🧾<span>Expenses</span></button>
+        <button data-tab="reports">🗓️<span>Report</span></button>
+        <button data-tab="more">⚙️<span>More</span></button>
+      </nav>
+      <main id="view"></main>
+    </div>
+    <div id="toast" class="toast" role="status"></div>
+    <script type="module" src="/src/accounts/main.js"></script>
+  </body>
+</html>

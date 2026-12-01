@@ -3,6 +3,8 @@ import { readPages } from './core/reader.js';
 import { downloadPdf } from './utils/download.js';
 import { filterFiles, fmtSize } from './utils/files.js';
 import { setupDropzone } from './ui/dropzone.js';
+import { saveOrders } from './accounts/storage.js';
+import { labelToOrder } from './accounts/scan.js';
 
 const $ = (id) => document.getElementById(id);
 let files = [];
@@ -76,7 +78,12 @@ $('go').addEventListener('click', async () => {
     if (!r.total) throw new Error('No label found. Is this a Flipkart PDF?');
     downloadPdf(r.bytes, `flipkart-labels-${Date.now()}.pdf`);
     renderSummary(r);
-    status('Done! Your download has started.', 'ok');
+    let recorded = 0;
+    try {
+      const res = await saveOrders(r.entries.map(labelToOrder).filter(Boolean));
+      recorded = res.added;
+    } catch (err) { console.error(err); }
+    status(`Done! Your download has started. ${recorded} new orders recorded in Accounts.`, 'ok');
   } catch (e) {
     console.error(e);
     status(`Error: ${e.message}`, 'err');

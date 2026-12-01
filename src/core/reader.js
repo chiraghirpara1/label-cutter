@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { FLIPKART_BOX as B } from './flipkart.js';
-import { parseSku } from './sku.js';
+import { parseSku, parseLabelInfo } from './sku.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -28,7 +28,8 @@ export async function readPages(bytes) {
     const page = await doc.getPage(p);
     const { items } = await page.getTextContent();
     const mine = items.filter((i) => i.str.trim() && inBox(i.transform[4], i.transform[5]));
-    res.push({ hasLabel: mine.length > 0, sku: parseSku(toText(mine)) });
+    const text = toText(mine);
+    res.push({ hasLabel: mine.length > 0, sku: parseSku(text), ...parseLabelInfo(text) });
     page.cleanup();
   }
   await doc.destroy();

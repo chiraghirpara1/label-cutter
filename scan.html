@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#6366f1" />
+    <title>Scan</title>
+    <link rel="stylesheet" href="/src/accounts/accounts.css" />
+    <link rel="stylesheet" href="/src/scan/scan.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="top">
+        <div class="brand">
+          <div class="logo">📷</div>
+          <div>
+            <h1>Scan</h1>
+            <p>Dispatch and return entries</p>
+          </div>
+        </div>
+        <nav class="switch">
+          <a href="./index.html">🏷️ Label Cutter</a>
+          <a class="active" href="./scan.html">📷 Scan</a>
+          <a href="./accounts.html">📒 Accounts</a>
+        </nav>
+      </header>
+
+      <div class="card">
+        <div class="toolbar" id="modeBar"></div>
+        <div id="opts"></div>
+        <div class="scanbox">
+          <input id="scanInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Scan the label barcode here…" autofocus />
+          <button class="btn" id="addBtn" type="button">Add</button>
+          <button class="btn ghost" id="camBtn" type="button">📷 Camera</button>
+        </div>
+        <video id="cam" playsinline muted hidden></video>
+        <p class="note">USB / Bluetooth scanner: just scan, it adds automatically. No scanner: use the camera, or type the Order ID / AWB and press Enter.</p>
+      </div>
+
+      <div id="result"></div>
+      <div class="kpis" id="today"></div>
+      <div class="card"><h2>Recent scans</h2><div id="log"></div></div>
+      <div class="card"><h2>Return charges (₹ per parcel)</h2><div id="charges"></div></div>
+    </div>
+    <div id="toast" class="toast" role="status"></div>
+    <script type="module" src="/src/scan/main.js"></script>
+  </body>
+</html>
