@@ -1,9 +1,23 @@
 import { mergeOrder } from './normalize.js';
 
 let dbp;
+let dbName = 'accounts-db';
+
+/** Is browser me pehla login karne wale ka purana data 'accounts-db' me hi rehta hai; baaki accounts ka alag database. */
+export function dbNameFor(owner, uid) {
+  return !owner || owner === uid ? 'accounts-db' : `accounts-db-${uid}`;
+}
+
+export function setStorageUser(uid) {
+  const owner = localStorage.getItem('ownerUid');
+  if (!owner) localStorage.setItem('ownerUid', uid);
+  dbName = dbNameFor(owner, uid);
+  dbp = null;
+}
+
 function open() {
   dbp ||= new Promise((resolve, reject) => {
-    const r = indexedDB.open('accounts-db', 1);
+    const r = indexedDB.open(dbName, 1);
     r.onupgradeneeded = () => {
       r.result.createObjectStore('orders', { keyPath: 'key' });
       r.result.createObjectStore('kv');

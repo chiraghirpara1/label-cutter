@@ -1,3 +1,5 @@
+import { requireLogin } from './auth/guard.js';
+await requireLogin();
 import { buildLabels } from './core/labels.js';
 import { readPages } from './core/reader.js';
 import { downloadPdf } from './utils/download.js';

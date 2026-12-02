@@ -1,3 +1,5 @@
+import { requireLogin } from '../auth/guard.js';
+await requireLogin();
 import { guessMapping, FIELDS, rowsToOrders } from './normalize.js';
 import { toCsv } from './stats.js';
 import { makeSampleOrders } from './sample.js';

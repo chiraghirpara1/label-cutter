@@ -7,7 +7,7 @@ export default defineConfig({
   base: './',
   build: {
     target: 'esnext',
-    rollupOptions: { input: { main: page('index.html'), accounts: page('accounts.html'), scan: page('scan.html') } },
+    rollupOptions: { input: { main: page('index.html'), accounts: page('accounts.html'), scan: page('scan.html'), login: page('login.html') } }
   },
   optimizeDeps: { esbuildOptions: { target: 'esnext' } },
   test: { environment: 'node', include: ['tests/**/*.test.js'] },

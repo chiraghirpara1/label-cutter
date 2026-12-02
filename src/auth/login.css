@@ -1,0 +1,9 @@
+.loginpage { display:grid; place-items:center; padding:24px 14px; }
+.authcard { width:100%; max-width:400px; padding:24px; }
+.brandc { text-align:center; margin-bottom:16px; } .brandc .logo { margin:0 auto 10px; }
+.brandc h1 { font-size:22px; } .brandc .muted { color:var(--muted); font-size:13px; margin:4px 0 0; }
+#tabs { display:flex; margin-bottom:16px; } #tabs button { flex:1; }
+#form { display:grid; gap:12px; } #form input { width:100%; font-size:16px; padding:12px; }
+#form .btn { width:100%; padding:13px; font-size:15px; }
+.check { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); cursor:pointer; }
+.linkbtn { border:0; background:none; color:var(--a1); font-size:13px; font-weight:600; cursor:pointer; padding:4px; justify-self:center; }
