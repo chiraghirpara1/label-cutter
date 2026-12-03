@@ -220,7 +220,10 @@ export function moreView(state) {
   <div class="card"><h2>Store name</h2><div class="row"><input type="text" id="storeInput" value="${esc(state.store)}" size="30"><button class="btn ghost" data-act="saveStore">Save</button></div></div>
   <div class="card"><h2>Cost price per SKU</h2>
     ${skus.length ? `<p class="note">What each piece costs you. Used for the profit calculation.</p><div class="tablewrap"><table>${skus.map((s) => `<tr><td>${esc(s)}</td><td class="n"><input type="number" min="0" step="1" inputmode="decimal" data-cost="${esc(s)}" value="${state.costs[s] ?? ''}" placeholder="₹" style="width:96px"></td></tr>`).join('')}</table></div>` : '<p class="note">SKUs appear here after you import orders.</p>'}</div>
-  <div class="card"><h2>Backup & restore</h2>
+    <div class="card"><h2>Move old data to cloud</h2>
+    <p class="note">Orders saved in this browser before cloud sync can be uploaded once. Safe to repeat, nothing gets duplicated.</p>
+    <div class="row"><button class="btn" data-act="migrate">⬆️ Upload this browser's data to cloud</button></div></div>
+    <div class="card"><h2>Backup & restore</h2>
     <p class="note">Your data is stored only in this browser. Download a backup regularly. To see the same data on your phone, restore the file there.</p>
     <div class="row"><button class="btn" data-act="backup">⬇️ Download backup</button><label class="btn ghost">⬆️ Restore backup<input type="file" id="restoreFile" accept=".json" hidden></label></div></div>
   <div class="card"><h2>Sample & reset</h2>
