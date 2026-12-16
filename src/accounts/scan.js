@@ -57,10 +57,54 @@ export function labelToOrder(e) {
   return o;
 }
 
-export function applyDispatch(o, now) {
+/** Is platform ke is SKU ka price (prices = { SKU: { flipkart: 450, meesho: 430 } }). Na ho to null. */
+export function priceFor(prices, platform, sku) {
+  const v = prices?.[sku]?.[platform];
+  return typeof v === 'number' && v >= 0 ? v : null;
+}
+
+/** Parcel scan = Delivered. Price pehle se na ho to SKU ke hisab se apne aap lagta hai. */
+export function applyDispatch(o, now, prices = {}) {
   if (o.status === 'returned' || o.status === 'rto') return { outcome: 'duplicate', msg: 'This order is already marked as returned.' };
   if (o.dispatchedAt) return { outcome: 'duplicate', msg: `Already scanned today at ${hhmm(o.dispatchedAt)}.` };
-  return { outcome: 'dispatched', order: { ...o, dispatchedAt: now } };
+  const next = { ...o, dispatchedAt: now, status: 'delivered' };
+  const price = o.amount == null ? priceFor(prices, o.platform, o.sku) : null;
+  if (price != null) next.amount = price;
+  return { outcome: 'dispatched', order: next, price: next.amount ?? null };
+}
+
+/** Delivered orders jinme price nahi hai unme ab ka price bharta hai. Sirf badle hue orders lautata hai. */
+export function fillPrices(orders, prices) {
+  const out = [];
+  for (const o of orders) {
+    if (o.status !== 'delivered' || o.amount != null) continue;
+    const price = priceFor(prices, o.platform, o.sku);
+    if (price != null) out.push({ ...o, amount: price });
+  }
+  return out;
+}
+
+/** Paste ki hui list padhta hai. Har line: SKU, Flipkart price, Meesho price, cost. Ek hi price ho to dono platform par lagta hai. */
+export function parsePriceList(text) {
+  const prices = {};
+  const costs = {};
+  const skipped = [];
+  for (const raw of String(text ?? '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = line.split(/\t|\||,/).map((s) => s.trim());
+    const sku = parts[0];
+    const nums = parts.slice(1).map((s) => (s === '' ? null : Number(s.replace(/[₹\s]/g, ''))));
+    if (!sku || !nums.length || nums.some((n) => n !== null && !Number.isFinite(n))) { skipped.push(line); continue; }
+    const [a, b, c] = nums;
+    const entry = {};
+    if (nums.length === 1) { if (a != null) { entry.flipkart = a; entry.meesho = a; } }
+    else { if (a != null) entry.flipkart = a; if (b != null) entry.meesho = b; }
+    if (!Object.keys(entry).length && c == null) { skipped.push(line); continue; }
+    if (Object.keys(entry).length) prices[sku] = { ...prices[sku], ...entry };
+    if (c != null) costs[sku] = c;
+  }
+  return { prices, costs, skipped };
 }
 
 /** type: returned | rto. condition: good | damaged | missing. Charge = platform fee + (kharab/missing ho to maal ka cost). */
@@ -109,9 +153,9 @@ export function processScan(ctx, raw) {
       if (!plat) return { kind: 'err', msg: 'Platform not detected. Choose Meesho or Flipkart above and scan again.', text };
       base = newScannedOrder(ids, plat, ctx.today);
     }
-    const r = applyDispatch(base, ctx.now);
+    const r = applyDispatch(base, ctx.now, ctx.prices);
     if (r.outcome === 'duplicate') return { kind: 'warn', msg: r.msg, order: base, text };
-    return { kind: 'ok', msg: found ? 'Dispatched' : 'Dispatched · new order created', order: r.order, prev: found, isNew: !found, text };
+    return { kind: 'ok', msg: found ? 'Delivered' : 'Delivered · new order created', order: r.order, prev: found, isNew: !found, price: r.price, text };
   }
 
   if (!found) return { kind: 'notfound', msg: 'This parcel is not in your orders yet.', text, candidates: suggest(ctx.orders, text), plat };

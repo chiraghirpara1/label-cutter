@@ -37,7 +37,7 @@ describe('dispatch scan', () => {
   it('naya Flipkart AWB: order bana deta hai', () => {
     const r = processScan(base(), 'FMPC1111111111');
     expect(r.kind).toBe('ok');
-    expect(r.order).toMatchObject({ platform: 'flipkart', awb: 'FMPC1111111111', status: 'pending', date: '2026-11-27', source: 'scan' });
+    expect(r.order).toMatchObject({ platform: 'flipkart', awb: 'FMPC1111111111', status: 'delivered', date: '2026-11-27', source: 'scan' });
     expect(r.isNew).toBe(true);
   });
   it('platform pata na chale to error, chunne par ban jata hai', () => {

@@ -31,12 +31,14 @@ export function summarize(list, costs = {}) {
     const rc = (o.returnCharge || 0) + (o.returnLoss || 0);
     // settlement aa gayi ho to charge uske andar pehle se kat chuka hota hai, isliye alag se nahi ginte
     if (o.settlement == null && rc) { returnCost += rc; profit -= rc; }
-    if (o.settlement != null) {
+    // Asli settlement ho to wahi, nahi to delivered order ka price (estimate) maante hain.
+    const income = o.settlement != null ? o.settlement : (o.status === 'delivered' && o.amount != null ? o.amount : null);
+    if (income != null) {
       settledOrders++;
-      settlement += o.settlement;
+      settlement += income;
       const c = o.status === 'delivered' ? (costs[o.sku] || 0) * (o.qty || 1) : 0;
       cost += c;
-      profit += o.settlement - c;
+      profit += income - c;
     }
   }
   const byPlatform = Object.fromEntries(PLATFORMS.map((p) => [p, counts(list.filter((o) => o.platform === p))]));

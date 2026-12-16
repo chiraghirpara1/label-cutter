@@ -1,7 +1,7 @@
-
 import { requireLogin } from '../auth/guard.js';
 await requireLogin();
 import { guessMapping, FIELDS, rowsToOrders } from './normalize.js';
+import { parsePriceList, fillPrices } from './scan.js';
 import { toCsv } from './stats.js';
 import { makeSampleOrders } from './sample.js';
 import { readSheets, readTable } from './parse-file.js';
@@ -20,6 +20,7 @@ const state = {
   tab: 'dashboard',
   orders: [],
   costs: {},
+  prices: {},
   expenses: [],
   store: DEFAULT_STORE,
   f: { platform: 'all', range: '30', from: '', to: '' },
@@ -48,9 +49,9 @@ function toast(text, type = 'ok') {
 function render() {
   $('#storeName').textContent = state.store;
   document.title = `${state.store} · Accounts`;
-  document.querySelectorAll('#tabs button').forEach((b) =>
-    b.classList.toggle('on', b.dataset.tab === state.tab)
-  );
+  document
+    .querySelectorAll('#tabs button')
+    .forEach((b) => b.classList.toggle('on', b.dataset.tab === state.tab));
   $('#view').innerHTML = VIEWS[state.tab](state, todayISO());
 }
 
@@ -72,12 +73,7 @@ async function loadTable(file, sheet) {
   const saved = (await db.kvGet(`mapping:${i.platform}`)) || {};
 
   i.mapping = Object.fromEntries(
-    FIELDS.map((f) => [
-      f,
-      saved[f] && t.headers.includes(saved[f])
-        ? saved[f]
-        : guessed[f],
-    ])
+    FIELDS.map((f) => [f, saved[f] && t.headers.includes(saved[f]) ? saved[f] : guessed[f]]),
   );
 }
 
@@ -117,9 +113,7 @@ const actions = {
 
   async removeSample() {
     await db.deleteOrders(
-      state.orders
-        .filter((o) => o.orderId.startsWith('SAMPLE-'))
-        .map((o) => o.key)
+      state.orders.filter((o) => o.orderId.startsWith('SAMPLE-')).map((o) => o.key),
     );
 
     await reload();
@@ -134,6 +128,24 @@ const actions = {
     toast('All orders deleted');
   },
 
+    async savePrices() {
+    const { prices, costs, skipped } = parsePriceList($('#priceBulk').value);
+    const n = Object.keys(prices).length;
+    if (!n && !Object.keys(costs).length) return toast('Nothing to save. Write: SKU, Flipkart price, Meesho price', 'err');
+    for (const sku of Object.keys(prices)) state.prices[sku] = { ...state.prices[sku], ...prices[sku] };
+    Object.assign(state.costs, costs);
+    await db.kvSet('prices', state.prices);
+    await db.kvSet('costs', state.costs);
+    render();
+    toast(`Saved ${n} prices${skipped.length ? `, skipped ${skipped.length} line(s)` : ''}`, skipped.length ? 'err' : 'ok');
+  },
+  async fillPrices() {
+    const list = fillPrices(state.orders, state.prices);
+    if (!list.length) return toast('No delivered order is missing a price');
+    await db.saveOrders(list);
+    await reload();
+    toast(`Price applied on ${list.length} orders`);
+  },
   // NEW: Upload old browser data to cloud
   async migrate() {
     const r = await db.uploadLocalToCloud();
@@ -142,7 +154,7 @@ const actions = {
     toast(
       r.added + r.updated
         ? `Uploaded: ${r.added} new, ${r.updated} updated`
-        : 'No old data found in this browser'
+        : 'No old data found in this browser',
     );
   },
 
@@ -154,10 +166,7 @@ const actions = {
   },
 
   async backup() {
-    const blob = new Blob(
-      [JSON.stringify(await db.exportAll())],
-      { type: 'application/json' }
-    );
+    const blob = new Blob([JSON.stringify(await db.exportAll())], { type: 'application/json' });
 
     download(blob, `accounts-backup-${todayISO()}.json`);
   },
@@ -191,7 +200,7 @@ const actions = {
 
     download(
       new Blob([toCsv([head, ...rows])], { type: 'text/csv' }),
-      `monthly-report-${todayISO()}.csv`
+      `monthly-report-${todayISO()}.csv`,
     );
   },
 
@@ -291,9 +300,7 @@ document.addEventListener('click', async (e) => {
   const del = e.target.closest('[data-del]');
 
   if (del) {
-    state.expenses = state.expenses.filter(
-      (x) => x.id !== del.dataset.del
-    );
+    state.expenses = state.expenses.filter((x) => x.id !== del.dataset.del);
 
     await db.kvSet('expenses', state.expenses);
     render();
@@ -334,6 +341,13 @@ document.addEventListener('change', async (e) => {
     } else if (t.dataset.map) {
       state.imp.mapping[t.dataset.map] = t.value;
       render();
+    }     else if (t.dataset.price !== undefined) {
+      const [plat, ...rest] = t.dataset.price.split('|');
+      const sku = rest.join('|');
+      const v = parseFloat(t.value);
+      state.prices[sku] = { ...state.prices[sku] };
+      if (Number.isFinite(v)) state.prices[sku][plat] = v; else delete state.prices[sku][plat];
+      await db.kvSet('prices', state.prices); toast('Price saved');
     } else if (t.dataset.cost !== undefined) {
       const v = parseFloat(t.value);
 
@@ -346,9 +360,7 @@ document.addEventListener('change', async (e) => {
       await db.kvSet('costs', state.costs);
       toast('Cost saved');
     } else if (t.id === 'restoreFile' && t.files[0]) {
-      const r = await db.importAll(
-        JSON.parse(await t.files[0].text())
-      );
+      const r = await db.importAll(JSON.parse(await t.files[0].text()));
 
       state.costs = (await db.kvGet('costs')) || {};
       state.expenses = (await db.kvGet('expenses')) || [];
@@ -381,7 +393,7 @@ document.addEventListener('input', (e) => {
     if (ev === 'drop' && e.dataTransfer.files[0]) {
       onFile(e.dataTransfer.files[0]);
     }
-  })
+  }),
 );
 
 /* ---------- start ---------- */
@@ -389,7 +401,7 @@ document.addEventListener('input', (e) => {
 (async () => {
   $('#view').innerHTML = '<div class="card empty"><p>Loading your data…</p></div>';
   try {
-    state.costs = (await db.kvGet('costs')) || {};
+    state.prices = (await db.kvGet('prices')) || {};
     state.expenses = (await db.kvGet('expenses')) || [];
     state.store = (await db.kvGet('store')) || DEFAULT_STORE;
     state.orders = await db.allOrders();

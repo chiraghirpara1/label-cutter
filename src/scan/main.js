@@ -3,6 +3,7 @@ await requireLogin();
 import * as db from '../accounts/storage.js';
 import { processScan, returnFor, createUnknownReturn, dayOf } from '../accounts/scan.js';
 import { esc, inr, PNAME } from '../accounts/views.js';
+import { PrivateConstructorError } from 'pdf-lib';
 
 const $ = (s) => document.querySelector(s);
 const state = {
@@ -12,6 +13,7 @@ const state = {
   platform: 'auto',
   orders: [],
   costs: {},
+  prices: {},
   charges: { meesho: { returned: 0, rto: 0 }, flipkart: { returned: 0, rto: 0 } },
   log: [],
   last: null,
@@ -55,7 +57,7 @@ function beep(ok) {
 function renderControls() {
   $('#modeBar').innerHTML =
     seg('mode', state.mode, [
-      ['dispatch', '📦 Dispatch (order)'],
+      ['dispatch', '✅ Delivered (parcel ready)'],
       ['return', '↩️ Return'],
     ]) +
     seg('platform', state.platform, [
@@ -88,10 +90,14 @@ function renderToday() {
   const toSend = state.orders.filter(
     (o) => o.status === 'pending' && !o.dispatchedAt && o.date === today,
   ).length;
+  const sales = state.orders
+    .filter((o) => o.dispatchedAt && o.status === 'delivered' && dayOf(o.dispatchedAt) === today)
+    .reduce((t, o) => t + (o.amount || 0), 0);
   const k = (ic, l, v) =>
     `<div class="kpi"><div class="ic">${ic}</div><div><small>${l}</small><b>${v}</b></div></div>`;
   $('#today').innerHTML =
-    k('📦', 'Dispatched today', dispatched) +
+    k('✅', 'Delivered today', dispatched) +
+    k('💰', 'Sales today', inr(sales)) +
     k('⏳', "Today's labels not scanned", toSend) +
     k('↩️', 'Returns today', returned.length) +
     k('💸', 'Return charges today', inr(charges));
@@ -130,6 +136,11 @@ function renderResult() {
   let extra = '';
   if (r.kind === 'ok' && r.fee != null)
     extra = `<p>Return charge <b>${inr(r.fee)}</b>${r.loss ? ` + product loss <b>${inr(r.loss)}</b>` : ''} = <b>${inr(r.fee + r.loss)}</b></p>`;
+  if (r.kind === 'ok' && r.price !== undefined)
+    extra =
+      r.price != null
+        ? `<p>Price <b>${inr(r.price)}</b> applied</p>`
+        : '<p>No price set for this SKU. Add it in Accounts → More → Prices & cost.</p>';
   if (r.kind === 'ok' && r.isNew && !o.sku)
     extra +=
       '<p>This order was not in the system. Cut its label in Label Cutter to fill the SKU.</p>';
@@ -317,7 +328,7 @@ document.addEventListener('change', async (e) => {
 (async () => {
   try {
     state.orders = await db.allOrders();
-    state.costs = (await db.kvGet('costs')) || {};
+        state.prices = (await db.kvGet('prices')) || {};
     const saved = await db.kvGet('charges');
     if (saved)
       for (const p of ['meesho', 'flipkart'])
