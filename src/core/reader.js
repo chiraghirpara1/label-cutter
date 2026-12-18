@@ -1,7 +1,7 @@
 import * as pdfjs from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { FLIPKART_BOX as B } from './flipkart.js';
-import { parseSku, parseLabelInfo } from './sku.js';
+import { parseLabelInfo } from './sku.js';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -20,7 +20,7 @@ function toText(items) {
     .join('\n');
 }
 
-/** Har page ke liye { hasLabel, sku } deta hai (sirf label wale hisse ka text padhta hai). */
+/** Har page ke liye label ka poora data deta hai: { hasLabel, orderId, awb, sku, qty, payment, ..., raw } */
 export async function readPages(bytes) {
   const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes).slice() }).promise;
   const res = [];
@@ -29,7 +29,7 @@ export async function readPages(bytes) {
     const { items } = await page.getTextContent();
     const mine = items.filter((i) => i.str.trim() && inBox(i.transform[4], i.transform[5]));
     const text = toText(mine);
-    res.push({ hasLabel: mine.length > 0, sku: parseSku(text), ...parseLabelInfo(text) });
+    res.push({ ...parseLabelInfo(text), hasLabel: mine.length > 0, raw: text });
     page.cleanup();
   }
   await doc.destroy();

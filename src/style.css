@@ -39,3 +39,12 @@ h1 { margin:0; font-size:21px; }
 .summary .total { margin:0 0 8px; font-weight:600; }
 .summary ul { list-style:none; margin:0; padding:0; max-height:240px; overflow:auto; font-size:14px; }
 .summary li { display:flex; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid var(--border); }
+.chip { font-size:12px; padding:2px 8px; border-radius:99px; background:var(--soft2, var(--border)); white-space:nowrap; }
+.chip.ok { color:var(--ok); } .chip.err { color:var(--err); } .chip.warn { color:#d97706; }
+.files li { flex-wrap:wrap; }
+.readpanel { margin-top:14px; padding:14px; background:var(--soft); border-radius:14px; font-size:14px; }
+.readpanel h3 { margin:0 0 6px; font-size:15px; } .readpanel p { margin:4px 0; color:var(--muted); font-size:13px; }
+.readpanel .tw { overflow-x:auto; margin-top:8px; } .readpanel table { width:100%; border-collapse:collapse; font-size:12px; }
+.readpanel th, .readpanel td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+.readpanel a { color:var(--a1); font-weight:600; }
+.readpanel details { margin-top:10px; } .readpanel pre { white-space:pre-wrap; font-size:11px; max-height:220px; overflow:auto; background:var(--card); padding:8px; border-radius:8px; }

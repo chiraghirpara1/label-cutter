@@ -142,7 +142,7 @@ export function dashboardView(state, today) {
 
   <div class="kpis">
     ${kpi('📦', 'Total orders', s.total, { dlt: p ? deltaTag(delta(s.total, p.total)) : '' })}
-    ${kpi('✅', 'Delivered', s.delivered, { tone: 'good', dlt: p ? deltaTag(delta(s.delivered, p.delivered)) : '' })}
+    ${kpi('⏳', 'Pending (not scanned)', s.pending, { dlt: p ? deltaTag(delta(s.pending, p.pending), false) : '' })}
     ${kpi('↩️', 'Customer returns', s.returned, { tone: 'bad', dlt: p ? deltaTag(delta(s.returned, p.returned), false) : '' })}
     ${kpi('🚚', 'RTO', s.rto, { tone: 'bad', dlt: p ? deltaTag(delta(s.rto, p.rto), false) : '' })}
     ${kpi('📉', 'Return rate', s.returnPct + '%', { tone: s.returnPct > 20 ? 'bad' : '', sub: `${rets} of ${s.delivered + rets} concluded` })}
@@ -197,14 +197,12 @@ export function dashboardView(state, today) {
 
 /* ---------- Orders ---------- */
 export function ordersRows(state) {
-  const list = filterOrders(state.orders, state.o).sort((a, b) =>
-    (b.date || '').localeCompare(a.date || ''),
-  );
+  const list = filterOrders(state.orders, state.o).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const shown = list.slice(0, 200);
   if (!shown.length) return '<p class="note">No orders match.</p>';
   return `<div class="tablewrap"><table>
-    <tr><th>Date</th><th>Platform</th><th>Order ID</th><th>SKU</th><th>Status</th><th class="n">Amount</th><th class="n">Settlement</th></tr>
-    ${shown.map((o) => `<tr><td>${esc(o.date || '—')}</td><td><span class="pill ${o.platform}">${PNAME[o.platform]}</span></td><td>${esc(o.orderId)}</td><td>${esc(o.sku || '—')}</td><td><span class="badge ${o.status}">${STATUS_LABELS[o.status] || esc(o.status)}</span></td><td class="n">${o.amount != null ? inr(o.amount) : '—'}</td><td class="n ${o.settlement < 0 ? 'badtxt' : ''}">${o.settlement != null ? inr(o.settlement) : '—'}</td></tr>`).join('')}
+    <tr><th>Date</th><th>Platform</th><th>Order ID</th><th>AWB</th><th>SKU</th><th class="n">Qty</th><th>Pay</th><th>Pincode</th><th>Status</th><th class="n">Amount</th></tr>
+    ${shown.map((o) => `<tr><td>${esc(o.date || '—')}</td><td><span class="pill ${o.platform}">${PNAME[o.platform] || esc(o.platform)}</span></td><td>${esc(o.orderId)}</td><td>${esc(o.awb || '—')}</td><td title="${esc(o.title || '')}">${esc(o.sku || '—')}</td><td class="n">${o.qty ?? 1}</td><td>${esc(o.payment || '—')}</td><td>${esc(o.pincode || '—')}</td><td><span class="badge ${o.status}">${STATUS_LABELS[o.status] || esc(o.status)}</span></td><td class="n">${o.amount != null ? inr(o.amount) : '—'}</td></tr>`).join('')}
   </table></div><p class="note">Showing ${shown.length} of ${list.length} orders.</p>`;
 }
 

@@ -20,7 +20,7 @@ export function guessPlatform(text) {
   return ids.awb || ids.orderId ? 'flipkart' : null;
 }
 
-const idsOf = (o) => [o.orderId, o.awb, o.returnAwb].filter(Boolean).map(norm);
+const idsOf = (o) => [o.orderId, o.awb, o.returnAwb, o.scanCode].filter(Boolean).map(norm);
 
 export function findOrder(orders, text) {
   const ids = extractIds(text);
@@ -28,7 +28,15 @@ export function findOrder(orders, text) {
   return orders.find((o) => idsOf(o).some((k) => keys.includes(k))) || null;
 }
 
-/** Return parcel ka code alag ho to last digits se milte-julte orders. */
+/** Scan ka code order ke kisi bhi known code se nahi milta ho to wahi naya code (alias) lautata hai. */
+function aliasFor(o, scanned) {
+  if (!scanned) return '';
+  const ids = extractIds(scanned);
+  const known = idsOf(o);
+  return [ids.orderId, ids.awb, ids.raw].filter(Boolean).some((k) => known.includes(k)) ? '' : ids.awb || ids.raw;
+}
+
+/** Scan ka code alag ho to last digits se milte-julte orders. */
 export function suggest(orders, text) {
   const t = norm(text);
   if (t.length < 4) return [];
@@ -46,14 +54,16 @@ export function newScannedOrder(ids, platform, today) {
   return o;
 }
 
-/** Label cutter ki ek entry (SKU, order id, AWB, date) ko order record banata hai. */
+const LABEL_FIELDS = ['awb', 'date', 'sku', 'title', 'payment', 'courier', 'pincode', 'state', 'district', 'hbd', 'cpd', 'seller'];
+
+/** Label ka poora data (reader se) ko order record banata hai. Status nahi lagata: naya order pending ban jata hai. */
 export function labelToOrder(e) {
   const id = e.orderId || e.awb;
   if (!id) return null;
   const o = { key: `flipkart|${id}`, platform: 'flipkart', orderId: id };
-  if (e.awb) o.awb = e.awb;
-  if (e.date) o.date = e.date;
-  if (e.sku) o.sku = e.sku;
+  for (const k of LABEL_FIELDS) if (e[k]) o[k] = e[k];
+  if (e.qty) o.qty = e.qty;
+  if (e.items?.length > 1) o.items = e.items;
   return o;
 }
 
@@ -64,12 +74,14 @@ export function priceFor(prices, platform, sku) {
 }
 
 /** Parcel scan = Delivered. Price pehle se na ho to SKU ke hisab se apne aap lagta hai. */
-export function applyDispatch(o, now, prices = {}) {
+export function applyDispatch(o, now, prices = {}, scanned = '') {
   if (o.status === 'returned' || o.status === 'rto') return { outcome: 'duplicate', msg: 'This order is already marked as returned.' };
   if (o.dispatchedAt) return { outcome: 'duplicate', msg: `Already scanned today at ${hhmm(o.dispatchedAt)}.` };
   const next = { ...o, dispatchedAt: now, status: 'delivered' };
   const price = o.amount == null ? priceFor(prices, o.platform, o.sku) : null;
   if (price != null) next.amount = price;
+  const alias = aliasFor(o, scanned);
+  if (alias) next.scanCode = alias;
   return { outcome: 'dispatched', order: next, price: next.amount ?? null };
 }
 
@@ -115,11 +127,8 @@ export function applyReturn(o, { type = 'returned', condition = 'good', charges 
   const fee = feeFor(charges, o.platform, type);
   const loss = condition === 'good' ? 0 : (costs[o.sku] || 0) * (o.qty || 1);
   const next = { ...o, status: type, returnType: type, returnCondition: condition, returnedAt: now, returnCharge: fee, returnLoss: loss };
-  if (scanned) {
-    const ids = extractIds(scanned);
-    const known = idsOf(o);
-    if (![ids.orderId, ids.awb, ids.raw].filter(Boolean).some((k) => known.includes(k))) next.returnAwb = ids.awb || ids.raw;
-  }
+  const alias = aliasFor(o, scanned);
+  if (alias) next.returnAwb = alias;
   return { outcome: 'returned', order: next, fee, loss };
 }
 
@@ -129,15 +138,27 @@ function returnResult(found, ctx, text, isNew = false) {
   return { kind: 'ok', msg: isNew ? 'Return recorded · new order created' : 'Return recorded', order: r.order, prev: isNew ? null : found, isNew, fee: r.fee, loss: r.loss };
 }
 
+function dispatchResult(base, ctx, text, isNew, prev) {
+  const r = applyDispatch(base, ctx.now, ctx.prices, text);
+  if (r.outcome === 'duplicate') return { kind: 'warn', msg: r.msg, order: base, text };
+  return { kind: 'ok', msg: isNew ? 'Delivered · new order created' : 'Delivered', order: r.order, prev: isNew ? null : prev, isNew, price: r.price, text };
+}
+
 /** Candidate order par return lagao (jab return parcel ka code alag ho). */
 export const returnFor = (order, ctx, text) => returnResult(order, ctx, text);
+/** Candidate order ko Delivered karo (jab scan ka code label ke AWB se alag ho). */
+export const dispatchFor = (order, ctx, text) => dispatchResult(order, ctx, text, false, order);
 
 export function createUnknownReturn(ctx, text, platform) {
   return returnResult(newScannedOrder(extractIds(text), platform, ctx.today), ctx, text, true);
 }
+export function createUnknownDispatch(ctx, text, platform) {
+  return dispatchResult(newScannedOrder(extractIds(text), platform, ctx.today), ctx, text, true, null);
+}
 
 /**
- * ctx = { orders, mode: 'dispatch'|'return', type, cond, platform: 'auto'|'meesho'|'flipkart', charges, costs, now, today }
+ * ctx = { orders, mode: 'dispatch'|'return', type, cond, platform: 'auto'|'meesho'|'flipkart', charges, costs, prices, strict, now, today }
+ * strict = true: jo parcel uploaded orders me nahi hai uski entry apne aap nahi banti (pehle puchhta hai).
  * Result kind: ok | warn | err | notfound | ignore
  */
 export function processScan(ctx, raw) {
@@ -147,17 +168,19 @@ export function processScan(ctx, raw) {
   const found = findOrder(ctx.orders, text);
   const plat = ctx.platform !== 'auto' ? ctx.platform : guessPlatform(text);
 
+  if (!found && (ctx.mode === 'return' || ctx.strict)) {
+    const msg = ctx.mode === 'return' ? 'This parcel is not in your orders yet.' : 'This parcel is not in your uploaded orders. Upload its label PDF in Label Cutter first.';
+    return { kind: 'notfound', msg, text, candidates: suggest(ctx.orders, text), plat };
+  }
+
   if (ctx.mode === 'dispatch') {
     let base = found;
     if (!base) {
       if (!plat) return { kind: 'err', msg: 'Platform not detected. Choose Meesho or Flipkart above and scan again.', text };
       base = newScannedOrder(ids, plat, ctx.today);
     }
-    const r = applyDispatch(base, ctx.now, ctx.prices);
-    if (r.outcome === 'duplicate') return { kind: 'warn', msg: r.msg, order: base, text };
-    return { kind: 'ok', msg: found ? 'Delivered' : 'Delivered · new order created', order: r.order, prev: found, isNew: !found, price: r.price, text };
+    return dispatchResult(base, ctx, text, !found, found);
   }
 
-  if (!found) return { kind: 'notfound', msg: 'This parcel is not in your orders yet.', text, candidates: suggest(ctx.orders, text), plat };
   return { ...returnResult(found, ctx, text), text };
 }

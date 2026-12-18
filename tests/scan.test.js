@@ -14,7 +14,7 @@ const order = { key: 'flipkart|OD338914625844806100', platform: 'flipkart', orde
 describe('label text parsing', () => {
   it('order id, awb aur print date nikalta hai', () => {
     const t = 'E-Kart Logistics OD338914625844806100 COD ... WB No. FMPC6645315989 ... Not for resale. Printed at 0928 hrs, 19/10/26';
-    expect(parseLabelInfo(t)).toEqual({ orderId: 'OD338914625844806100', awb: 'FMPC6645315989', date: '2026-10-19' });
+    expect(parseLabelInfo(t)).toMatchObject({ orderId: 'OD338914625844806100', awb: 'FMPC6645315989', date: '2026-10-19' });
   });
   it('label entry se order record', () => {
     expect(labelToOrder({ orderId: 'OD1234567890123', awb: 'FMPC1234567890', date: '2026-10-19', sku: 'X' }))
